@@ -2,6 +2,7 @@
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ujian CBT</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 :root{--bg:#f6f7fb;--card:#fff;--tx:#1d2433;--mu:#5d6679;--ac:#2f5bea;--ac2:#e8eeff;--bd:#d9deea;--ok:#1b8a4b;--no:#c93636}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#12151c;--card:#1b2030;--tx:#e8ebf3;--mu:#9aa3b8;--ac:#6f8fff;--ac2:#25304f;--bd:#2f3750;--ok:#4cc27f;--no:#f07070}}
@@ -37,7 +38,7 @@ table{width:100%;border-collapse:collapse;font-size:.92rem}td,th{padding:6px 4px
 // ====== GANTI DENGAN URL WEB APP APPS SCRIPT ANDA ======
 var API="https://script.google.com/macros/s/AKfycbxlDM2nlESAxs-MDe6wmTlOD3g5gNLWMpjxb4LxOUv_ZHIeK5gEiT6RRiuZ6W1H2FPtOA/exec";
 // =======================================================
-var KEY="cbt_state",ST={},CF=null,S=[],A=[],cur=0,end=0,tm=null,done=false,sent=false,busy=false,res=null,msg="",AUTO=false,V=[],away=false,fsOK=false,MAXV=3,selL=null,selQ=-1,syncOn=false,MAPEL="",ADM="",ADMN="",AR=[],AC={};
+var KEY="cbt_state",ST={},CF=null,S=[],A=[],cur=0,end=0,tm=null,done=false,sent=false,busy=false,res=null,msg="",AUTO=false,V=[],away=false,fsOK=false,MAXV=3,selL=null,selQ=-1,syncOn=false,MAPEL="",ADM="",ADMN="",AR=[],AC={},IMP=null;
 var L={pg:"Pilihan Ganda",pgk:"Pilihan Ganda Kompleks",bs:"Benar / Salah",jodoh:"Menjodohkan",uraian:"Uraian"},ab="ABCDEFGH";
 var OFFM="Tidak ada sinyal. Jawaban aman di perangkat dan akan dikirim otomatis saat sinyal kembali. Jangan tutup halaman ini.";
 function e(x){return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
@@ -116,7 +117,7 @@ function ea(x){return e(x).replace(/"/g,"&quot;")}
 function admLogin(m){app('<div class="c"><h1>Login Guru</h1><label class="f">Username</label><input type="text" id="au" autocomplete="off"><label class="f">Kata sandi</label><input type="password" id="ap"><p><button class="b" onclick="admDo()">Masuk</button> <button class="b g" onclick="location.reload()">Kembali</button></p><p class="mu" id="ms">'+(m||"")+'</p></div>')}
 async function admDo(){var us=v("au"),pw=v("ap");if(!us||!pw){ms("Isi username dan kata sandi.");return}ms("Memeriksa...");var r;try{r=await api({a:"adm_login",user:us,pw:pw})}catch(x){ms("Server tidak terjangkau. "+LE);return}if(!r.ok){ms(r.msg);return}ADM=r.tok;ADMN=r.nama;admPanel("set")}
 async function adm(a,x){x=x||{};x.a=a;x.tok=ADM;var r;try{r=await api(x)}catch(z){ms("Server tidak terjangkau. "+LE);return null}if(r.relogin){admLogin("Sesi habis, login lagi.");return null}return r}
-async function admPanel(tab){app('<div class="top"><b>Panel Guru · '+e(ADMN)+'</b><span><button class="b g" onclick="admPanel(\'set\')">Pengaturan</button> <button class="b g" onclick="admPanel(\'hsl\')">Hasil &amp; Nilai</button> <button class="b g" onclick="location.reload()">Keluar</button></span></div><div id="ab" class="c">Memuat...</div>');if(tab=="set")await admSet();else await admHsl()}
+async function admPanel(tab){app('<div class="top"><b>Panel Guru · '+e(ADMN)+'</b><span><button class="b g" onclick="admPanel(\'set\')">Pengaturan</button> <button class="b g" onclick="admPanel(\'soal\')">Soal</button> <button class="b g" onclick="admPanel(\'hsl\')">Hasil &amp; Nilai</button> <button class="b g" onclick="location.reload()">Keluar</button></span></div><div id="ab" class="c">Memuat...</div>');if(tab=="set")await admSet();else if(tab=="soal")await admSoal();else await admHsl()}
 async function admSet(){var r=await adm("adm_get");if(!r)return;var c=r.cfg;AC.cfg=c;
 document.getElementById("ab").innerHTML='<h3>Pengaturan ujian</h3><label class="f">Judul</label><input type="text" id="cj" value="'+ea(c.judul)+'"><label class="f">Mata pelajaran yang diaktifkan</label><select id="cmp">'+r.mapel.map(function(m){return'<option value="'+ea(m.n)+'"'+(m.n==c.mapel?' selected':'')+'>'+e(m.n)+' ('+m.c+' soal)</option>'}).join("")+'</select><label class="f">Jenjang yang boleh mengerjakan</label><select id="cjn"><option value="">Semua jenjang</option>'+r.jenjang.map(function(j){return'<option'+(j==c.jenjang?' selected':'')+'>'+e(j)+'</option>'}).join("")+'</select><label class="f">Token</label><div class="row"><input type="text" id="ct" value="'+ea(c.token)+'" style="flex:1"><button class="b g" onclick="rnd()">Acak</button></div><label class="f">Jadwal mulai</label><input type="datetime-local" id="cm" value="'+ea(c.mulai.replace(" ","T"))+'"><label class="f">Jadwal selesai (ujian ditutup)</label><input type="datetime-local" id="cs" value="'+ea(c.selesai.replace(" ","T"))+'"><label class="f">Durasi pengerjaan (menit)</label><input type="text" id="cd" value="'+ea(c.durasi)+'"><label class="f">Batas pelanggaran (0 = nonaktif)</label><input type="text" id="cv" value="'+ea(c.maxv)+'"><p><button class="b" onclick="admSave()">Simpan</button> <span class="mu" id="ms"></span></p>'}
 function rnd(){var c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",t="";for(var i=0;i<6;i++)t+=c[Math.floor(Math.random()*c.length)];document.getElementById("ct").value=t}
@@ -133,6 +134,41 @@ function admHit(){var x=AC.f[AC.i],s=0,all=true,bw=0;x.ur.forEach(function(u,k){
 var mx=x.maks+bw,tot=x.poin+s;document.getElementById("tot").innerHTML=(all||!x.ur.length)?'Skor esai: <b>'+s+' / '+bw+'</b><br>Total: <b>'+tot+' / '+mx+'</b> → Nilai akhir: <b style="font-size:1.4rem">'+(mx?Math.round(tot/mx*100):0)+'</b>':'Isi semua nilai esai untuk melihat nilai akhir. Skor sementara: '+s+' / '+bw}
 async function admSimpanN(){var x=AC.f[AC.i],sk=x.ur.map(function(u,k){return document.getElementById("sk"+k).value});ms("Menyimpan...");var r=await adm("adm_nilai",{row:x.row,nis:x.nis,skor:sk});if(!r)return;if(!r.ok){ms(r.msg);return}
 x.ur.forEach(function(u,k){u.s=sk[k]===""?null:Math.max(0,Math.min(u.w,parseFloat(sk[k])||0))});x.skor=r.skor;x.nilai=r.nilai;ms("Tersimpan ✓ Nilai akhir: "+(r.nilai===null?"menunggu":r.nilai))}
+// ---------- import soal (Excel) ----------
+function ip(t){var el=document.getElementById("ip");if(el)el.textContent=t}
+function vrow(r){var t=String(r[0]||"").trim().toUpperCase(),q=String(r[1]||"").trim(),o=String(r[2]||"").split("|").map(function(x){return x.trim()}).filter(Boolean),k=String(r[3]||"").trim(),ks=k.toUpperCase().split(/[,|; ]+/).filter(Boolean);
+if(!q)return"soal kosong";
+if(t=="PG"){var a=ab.indexOf(k.toUpperCase());return(o.length<2||k.length!=1||a<0||a>=o.length)?"PG butuh min. 2 opsi dan 1 huruf kunci yang valid":""}
+if(t=="PGK"){var ix=ks.map(function(x){return ab.indexOf(x)});return(o.length<2||!ix.length||ix.some(function(x){return x<0||x>=o.length}))?"PGK butuh opsi dan kunci seperti A,C":""}
+if(t=="BS")return(!o.length||ks.length!=o.length||ks.some(function(x){return x!="B"&&x!="S"}))?"BS: jumlah kunci B/S harus sama dengan jumlah pernyataan":"";
+if(t=="JODOH"){var p=o.map(function(x){var z=x.split("=");return[(z[0]||"").trim(),z.slice(1).join("=").trim()]});return(p.length<2||p.some(function(x){return!x[0]||!x[1]}))?"JODOH butuh min. 2 pasangan berformat kiri=kanan":""}
+if(t=="URAIAN")return k?"":"URAIAN butuh kunci";
+return"tipe tidak dikenal ("+(r[0]||"")+")"}
+var TPLX=[["tipe","soal","opsi","kunci","bobot","mapel","jenjang"],
+["PG","Planet terdekat dari Matahari adalah ...","Venus|Merkurius|Bumi|Mars","B","","IPA","SMP"],
+["PGK","Manakah yang termasuk makhluk hidup?","Pohon mangga|Batu|Kucing|Meja","A,C","","IPA","SMP"],
+["BS","Tentukan benar atau salah.","Air mendidih pada 100°C.|Bumi planet terkecil.|Matahari adalah bintang.","B|S|B","","IPA","SMP"],
+["JODOH","Jodohkan organ dengan fungsinya.","Jantung=Memompa darah|Paru-paru=Pertukaran gas","","","IPA","SMP"],
+["URAIAN","Jelaskan proses terjadinya hujan!","","Penguapan, kondensasi, presipitasi.","3","IPA","SMP"],
+["PG","Hasil dari 7 x 8 adalah ...","54|56|58|64","B","","Matematika","SMP"]];
+function tplX(){if(typeof XLSX=="undefined"){ip("Pustaka Excel gagal dimuat. Periksa koneksi internet.");return}var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(TPLX),"Soal");XLSX.writeFile(wb,"template-soal.xlsx")}
+async function admSoal(){var r=await adm("adm_get");if(!r)return;IMP=null;
+document.getElementById("ab").innerHTML='<h3>Import soal dari Excel</h3><p class="mu">Soal saat ini: '+(r.mapel.filter(function(m){return m.c}).map(function(m){return e(m.n)+' ('+m.c+')'}).join(", ")||"belum ada")+'</p><p class="mu">Kolom Excel: tipe, soal, opsi, kunci, bobot, mapel, jenjang. Kolom mapel menentukan mata pelajarannya, jadi satu file bisa berisi banyak mapel.</p><div class="row"><button class="b g" onclick="tplX()">Unduh template Excel</button></div><label class="f">Pilih file (.xlsx, .xls, atau .csv)</label><input type="file" id="fx" accept=".xlsx,.xls,.csv" onchange="readX(this)"><div id="ip" class="mu" style="margin-top:8px;white-space:pre-wrap"></div><div id="im" style="display:none"><label class="o"><input type="radio" name="md" value="tambah" checked><span>Tambahkan ke soal yang sudah ada</span></label><label class="o"><input type="radio" name="md" value="ganti"><span>Ganti soal untuk mapel yang ada di file ini</span></label><p><button class="b" onclick="impX()">Simpan soal ke database</button> <span class="mu" id="ms"></span></p></div>'}
+function readX(inp){var f=inp.files[0];if(!f)return;if(typeof XLSX=="undefined"){ip("Pustaka Excel gagal dimuat. Periksa koneksi internet.");return}
+var rd=new FileReader(),csv=/\.csv$/i.test(f.name);
+rd.onload=function(){try{var wb;if(csv){var t=String(rd.result).replace(/^\uFEFF/,""),l=t.split("\n",1)[0];wb=XLSX.read(t,{type:"string",FS:l.split(";").length>l.split(",").length?";":","})}else wb=XLSX.read(rd.result,{type:"array"});
+var nm=wb.SheetNames.indexOf("Soal")>=0?"Soal":wb.SheetNames[0],rows=XLSX.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:false,defval:""}),out=[],er=[],cnt={};
+rows.forEach(function(r,n){if(!r.some(function(x){return String(x).trim()}))return;if(n==0&&String(r[0]).trim().toLowerCase()=="tipe")return;
+var x=[0,1,2,3,4,5,6].map(function(k){return String(r[k]==null?"":r[k]).trim()});x[0]=x[0].toUpperCase();x[6]=x[6].toUpperCase();var m=vrow(x);
+if(m)er.push("Baris "+(n+1)+": "+m);else{out.push(x);var key=(x[5]||"Umum")+" · "+(x[6]||"semua jenjang");cnt[key]=(cnt[key]||0)+1}});
+IMP=out.length&&!er.length?out:null;
+var h='<p><b>'+out.length+' soal terbaca</b> dari sheet "'+e(nm)+'".</p>'+Object.keys(cnt).map(function(k){return'<div>'+e(k)+': '+cnt[k]+' soal</div>'}).join("");
+if(er.length)h+='<p style="color:var(--no)">'+er.slice(0,20).map(function(z){return e(z)}).join("<br>")+(er.length>20?'<br>...':'')+'</p><p>Perbaiki file lalu pilih ulang. Tidak ada soal yang disimpan.</p>';
+document.getElementById("ip").innerHTML=h;document.getElementById("im").style.display=IMP?"block":"none"}catch(x){ip("File tidak bisa dibaca. Pastikan formatnya .xlsx, .xls, atau .csv.")}};
+if(csv)rd.readAsText(f);else rd.readAsArrayBuffer(f)}
+async function impX(){if(!IMP)return;var md=document.querySelector("input[name=md]:checked").value;if(md=="ganti"&&!confirm("Soal lama untuk mapel yang ada di file ini akan dihapus dan diganti. Lanjutkan?"))return;
+ms("Menyimpan...");var r=await adm("adm_import",{rows:IMP,mode:md});if(!r)return;if(!r.ok){ms("");ip(r.msg);return}
+ms("Tersimpan ✓ "+r.tambah+" soal ditambahkan"+(r.hapus?", "+r.hapus+" soal lama diganti":"")+". Total soal: "+r.total+".");IMP=null}
 // ---------- cetak (admin) ----------
 function pr(h){document.getElementById("pr").innerHTML='<h1>'+e((AC.cfg&&AC.cfg.judul)||"Hasil Ujian")+'</h1><p>Jenjang: '+e(AC.jn||"Semua")+' · Mapel: '+e(AC.mp||"Semua")+' · Dicetak: '+fmt(Date.now())+'</p>'+h;document.body.classList.add("pm");window.print()}
 window.addEventListener("afterprint",function(){document.body.classList.remove("pm")});
